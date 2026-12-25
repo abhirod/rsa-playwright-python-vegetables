@@ -1,5 +1,5 @@
 import allure
-from playwright.sync_api import Locator, Page
+from playwright.sync_api import Locator, Page, expect
 
 from pages.base import BaseComponent
 from pages.models import CartItem
@@ -9,7 +9,8 @@ class ProductPage(BaseComponent):
     def __init__(self, page: Page, url: str):
         super().__init__(page)
         self.url = url
-        self.search_box = page.get_by_placeholder("Search for Vegetables and Fruits")
+        self.search_box = page.get_by_placeholder(
+            "Search for Vegetables and Fruits")
         self.cards = page.locator(".product:visible").filter(
             has=page.get_by_role("heading")
         )
@@ -28,10 +29,16 @@ class ProductPage(BaseComponent):
         return self.card(name).get_by_role("spinbutton")
 
     def increase(self, name: str) -> None:
+        quantity = self.quantity(name)
+        current = int(quantity.input_value())
         self.card(name).get_by_role("link", name="+").click()
+        expect(quantity).to_have_value(str(current + 1))
 
     def decrease(self, name: str) -> None:
+        quantity = self.quantity(name)
+        current = int(quantity.input_value())
         self.card(name).get_by_role("link", name="–").click()
+        expect(quantity).to_have_value(str(current - 1))
 
     def action_button(self, name: str) -> Locator:
         # no name filter: the text changes after a click
@@ -44,5 +51,8 @@ class ProductPage(BaseComponent):
 
         # rupee sign comes from CSS (::before), so the text is only digits
         price = int(self.card(name).locator(".product-price").inner_text())
-        self.card(name).get_by_role("button", name="ADD TO CART").click()
+        action = self.action_button(name)
+        action.click()
+        expect(action).to_have_text("✔ ADDED")
+        expect(action).to_have_text("ADD TO CART", timeout=10_000)
         return CartItem(name, qty, price, qty * price)
