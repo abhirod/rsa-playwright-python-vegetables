@@ -1,0 +1,70 @@
+{
+  "base_url": "https://rahulshettyacademy.com/seleniumPractise/#/",
+  "product_count": 30,
+  "product": {
+    "name": "Beetroot - 1 Kg",
+    "price": 32
+  },
+  "search": [
+    {
+      "id": "partial",
+      "term": "ber",
+      "expected": [
+        "Cucumber - 1 Kg",
+        "Raspberry - 1/4 Kg",
+        "Strawberry - 1/4 Kg"
+      ]
+    },
+    {
+      "id": "upper-case",
+      "term": "BEETROOT",
+      "expected": [
+        "Beetroot - 1 Kg"
+      ]
+    },
+    {
+      "id": "no-match",
+      "term": "xyz",
+      "expected": []
+    }
+  ],
+  "prices": [
+    {
+      "id": "brocolli",
+      "name": "Brocolli - 1 Kg",
+      "price": 120
+    },
+    {
+      "id": "cauliflower",
+      "name": "Cauliflower - 1 Kg",
+      "price": 60
+    },
+    {
+      "id": "cucumber",
+      "name": "Cucumber - 1 Kg",
+      "price": 48
+    },
+    {
+      "id": "beetroot",
+      "name": "Beetroot - 1 Kg",
+      "price": 32
+    }
+  ],
+  "orders": [
+    {
+      "id": "two-items",
+      "items": {
+        "Beetroot - 1 Kg": 1,
+        "Cucumber - 1 Kg": 1
+      }
+    },
+    {
+      "id": "three-items-multi-qty",
+      "items": {
+        "Cucumber - 1 Kg": 3,
+        "Cauliflower - 1 Kg": 2,
+        "Beetroot - 1 Kg": 1
+      }
+    }
+  ]
+}
