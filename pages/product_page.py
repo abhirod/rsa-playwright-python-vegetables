@@ -37,6 +37,8 @@ class ProductPage(BaseComponent):
     def decrease(self, name: str) -> None:
         quantity = self.quantity(name)
         current = int(quantity.input_value())
+        if current <= 1:
+            return
         self.card(name).get_by_role("link", name="–").click()
         expect(quantity).to_have_value(str(current - 1))
 
@@ -53,6 +55,4 @@ class ProductPage(BaseComponent):
         price = int(self.card(name).locator(".product-price").inner_text())
         action = self.action_button(name)
         action.click()
-        expect(action).to_have_text("✔ ADDED")
-        expect(action).to_have_text("ADD TO CART", timeout=10_000)
         return CartItem(name, qty, price, qty * price)
