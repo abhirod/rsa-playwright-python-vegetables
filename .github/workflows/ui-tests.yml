@@ -1,0 +1,109 @@
+name: UI tests
+
+on:                              # 1. Triggers
+  push:
+    branches: [main]
+  pull_request:
+  schedule:
+    - cron: "30 20 * * *"        # 2:00 AM IST
+  workflow_dispatch:
+    inputs:
+      suite:
+        description: Test suite to run
+        type: choice
+        options: [smoke, regression]
+        default: smoke
+
+permissions:
+  contents: read
+
+concurrency:                     # 5. Cancel old PR runs
+  group: ${{ github.workflow }}-${{ github.ref }}-${{ github.event_name }}
+  cancel-in-progress: ${{ github.event_name == 'pull_request' }}
+
+jobs:
+  smoke:                         # PR, or manual "smoke"
+    if: github.event_name == 'pull_request' || inputs.suite == 'smoke'
+    uses: ./.github/workflows/run-tests.yml   # 7. Reuse
+    with:
+      suite: smoke
+      browsers: '["chromium"]'
+      shards: '[1]'
+      total: 1
+    secrets: inherit
+
+  regression:                    # main, nightly, or manual "regression"
+    if: github.event_name == 'push' || github.event_name == 'schedule' || inputs.suite == 'regression'
+    uses: ./.github/workflows/run-tests.yml
+    with:
+      suite: regression
+      browsers: '["chromium", "firefox", "webkit"]'   # 3. Matrix
+      shards: '[1, 2]'                                # 3. Sharding
+      total: 2
+    secrets: inherit
+
+  report:                        # 2. needs + if
+    needs: [smoke, regression]
+    if: ${{ !cancelled() }}
+    runs-on: ubuntu-24.04
+    permissions:
+      contents: read
+      pull-requests: write
+      checks: write
+    steps:
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: junit-*
+          path: junit-results
+          merge-multiple: true
+      - uses: actions/download-artifact@v8
+        with:
+          pattern: allure-results-*
+          path: allure-results
+          merge-multiple: true
+
+      - name: Publish test results
+        if: ${{ !cancelled() }}
+        uses: EnricoMi/publish-unit-test-result-action@v2
+        with:
+          files: junit-results/*.xml
+          check_name: UI test results
+
+      - uses: actions/setup-node@v7
+        if: ${{ !cancelled() }}
+        with:
+          node-version: 24
+      - name: Build Allure report
+        id: allure-report
+        if: ${{ !cancelled() }}
+        run: |
+          npx --yes allure@3.34.0 awesome allure-results --single-file -o allure-report
+          cp allure-report/index.html allure-report.html
+      - name: Upload Allure report      # 6. Artifacts
+        id: allure-upload
+        if: ${{ !cancelled() && steps.allure-report.outcome == 'success' }}
+        uses: actions/upload-artifact@v7
+        with:
+          path: allure-report.html
+          archive: false
+          retention-days: 7
+      - name: Add report link
+        if: ${{ !cancelled() && steps.allure-upload.outcome == 'success' }}
+        env:
+          REPORT_URL: ${{ steps.allure-upload.outputs.artifact-url }}
+        run: echo "### [Open Allure report]($REPORT_URL)" >> "$GITHUB_STEP_SUMMARY"
+      - name: Publish Allure summary
+        if: ${{ !cancelled() && github.event_name == 'pull_request' && steps.allure-report.outcome == 'success' }}
+        uses: allure-framework/allure-action@v0
+        with:
+          report-directory: ./allure-report
+          github-token: ${{ github.token }}
+
+  gate:                          # 8. Make only this check "required"
+    needs: [smoke, regression, report]
+    if: always()
+    runs-on: ubuntu-24.04
+    steps:
+      - name: Fail if any job failed
+        if: ${{ contains(needs.*.result, 'failure') || contains(needs.*.result, 'cancelled') }}
+        run: exit 1

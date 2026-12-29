@@ -4,3 +4,4 @@ allure-pytest==2.16.2
 # Optional, uncomment along with the matching line in pytest.ini
 pytest-xdist
 # pytest-rerunfailures
+pytest-split

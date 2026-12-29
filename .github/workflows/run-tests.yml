@@ -1,0 +1,62 @@
+name: Run tests
+
+on:
+  workflow_call:
+    inputs:
+      suite:    { type: string, required: true }
+      browsers: { type: string, required: true }
+      shards:   { type: string, required: true }
+      total:    { type: number, required: true }
+
+permissions:
+  contents: read
+
+jobs:
+  test:
+    name: ${{ inputs.suite }} ${{ matrix.browser }} ${{ matrix.shard }}
+    runs-on: ubuntu-24.04
+    timeout-minutes: 20
+    strategy:
+      fail-fast: false
+      matrix:
+        browser: ${{ fromJSON(inputs.browsers) }}
+        shard: ${{ fromJSON(inputs.shards) }}
+    env:                                  # 4. Secrets and variables
+      BASE_URL: ${{ vars.BASE_URL }}
+      APP_USERNAME: ${{ secrets.APP_USERNAME }}
+      APP_PASSWORD: ${{ secrets.APP_PASSWORD }}
+      ID: ${{ inputs.suite }}-${{ matrix.browser }}-${{ matrix.shard }}
+    steps:
+      - uses: actions/checkout@v7
+      - uses: actions/setup-python@v7
+        with:
+          python-version: "3.13"
+          cache: pip                      # 5. Caching
+      - run: pip install -r requirements.txt
+      - run: playwright install --with-deps ${{ matrix.browser }}
+      - name: Run tests
+        run: |
+          pytest --env=ci -m ${{ inputs.suite }} -n 2 \
+            --browser ${{ matrix.browser }} \
+            --splits ${{ inputs.total }} --group ${{ matrix.shard }} \
+            --tracing retain-on-failure \
+            --alluredir=allure-results \
+            --junitxml=junit-results/$ID.xml
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: junit-${{ env.ID }}
+          path: junit-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ !cancelled() }}
+        with:
+          name: allure-results-${{ env.ID }}
+          path: allure-results/
+          retention-days: 7
+      - uses: actions/upload-artifact@v7
+        if: ${{ failure() }}
+        with:
+          name: traces-${{ env.ID }}
+          path: test-results/
+          retention-days: 7
