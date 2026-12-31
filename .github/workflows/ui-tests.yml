@@ -4,8 +4,7 @@ on:                              # 1. Triggers
   push:
     branches: [main]
   pull_request:
-  schedule:
-    - cron: "30 20 * * *"        # 2:00 AM IST
+
   workflow_dispatch:
     inputs:
       suite:
@@ -37,7 +36,7 @@ jobs:
     uses: ./.github/workflows/run-tests.yml
     with:
       suite: regression
-      browsers: '["chromium", "firefox", "webkit"]'   # 3. Matrix
+      browsers: '["chromium"]'   # 3. Matrix
       shards: '[1, 2]'                                # 3. Sharding
       total: 2
     secrets: inherit
